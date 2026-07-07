@@ -36,7 +36,7 @@ def _tiktok_pipeline(row, dry):
 PIPELINES = {"tiktok": _tiktok_pipeline}
 
 
-def dispatch_once(conn, now_ts, pipelines=PIPELINES, dry=False, limit=1):
+def dispatch_once(conn, now_ts, pipelines=PIPELINES, dry=False, limit=1, notify=None):
     results = []
     for row in store.due(conn, now_ts)[:limit]:
         fn = pipelines.get(row["platform"])
@@ -49,6 +49,8 @@ def dispatch_once(conn, now_ts, pipelines=PIPELINES, dry=False, limit=1):
                 store.mark_posted(conn, row["id"], url=res.get("url", ""), posted_ts=now_ts)
             else:
                 store.mark_failed(conn, row["id"], error=res.get("error", ""), at_ts=now_ts)
+            if notify:
+                notify(row, res)
         results.append(res)
     return results
 
@@ -58,6 +60,8 @@ def _utc_now():
 
 
 if __name__ == "__main__":
+    import telegram
+
     # Single-flight: minute-polling launchd + ~90s posts would otherwise overlap
     # and double-post the same due row. Hold an exclusive lock or exit.
     _lock = open("/tmp/social-posts-dispatch.lock", "w")
@@ -67,6 +71,6 @@ if __name__ == "__main__":
         sys.exit(0)
     conn = store.connect()
     now = _utc_now()
-    res = dispatch_once(conn, now, dry=False, limit=1)
+    res = dispatch_once(conn, now, dry=False, limit=1, notify=telegram.notify)
     if res:
         print(now, res)
