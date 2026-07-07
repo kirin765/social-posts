@@ -20,15 +20,18 @@ def _creds(creds_path):
     return tok, cid
 
 
-def notify(row, res, *, creds_path="~/niche-finder/.env"):
+def send_text(text, *, creds_path="~/niche-finder/.env"):
     try:
         tok, cid = _creds(creds_path)
         if not (tok and cid):
             return False
-        data = urllib.parse.urlencode(
-            {"chat_id": cid, "text": format_message(row, res)}).encode()
+        data = urllib.parse.urlencode({"chat_id": cid, "text": text}).encode()
         urllib.request.urlopen(
             f"https://api.telegram.org/bot{tok}/sendMessage", data=data, timeout=10)
         return True
     except Exception:
         return False
+
+
+def notify(row, res, *, creds_path="~/niche-finder/.env"):
+    return send_text(format_message(row, res), creds_path=creds_path)
