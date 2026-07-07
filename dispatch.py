@@ -1,8 +1,10 @@
+import fcntl
 import json
 import os
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 
 import store
 
@@ -49,3 +51,22 @@ def dispatch_once(conn, now_ts, pipelines=PIPELINES, dry=False, limit=1):
                 store.mark_failed(conn, row["id"], error=res.get("error", ""), at_ts=now_ts)
         results.append(res)
     return results
+
+
+def _utc_now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+if __name__ == "__main__":
+    # Single-flight: minute-polling launchd + ~90s posts would otherwise overlap
+    # and double-post the same due row. Hold an exclusive lock or exit.
+    _lock = open("/tmp/social-posts-dispatch.lock", "w")
+    try:
+        fcntl.flock(_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(0)
+    conn = store.connect()
+    now = _utc_now()
+    res = dispatch_once(conn, now, dry=False, limit=1)
+    if res:
+        print(now, res)
