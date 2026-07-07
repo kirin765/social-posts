@@ -7,15 +7,29 @@ const { chromium } = require('playwright')
 
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null }
 const key = arg('--key'), url = arg('--url'), check = arg('--check')
+const timeoutSec = parseInt(arg('--timeout') || '300', 10)
 
 const ctx = await chromium.launchPersistentContext(profileDirFor(key), { headless: false })
 const page = ctx.pages()[0] || await ctx.newPage()
 await page.goto(url)
-await new Promise((res) => {
+console.error(`[${key}] waiting for login (2FA); auto-detects success (up to ${timeoutSec}s), or press Enter when done.`)
+
+const loggedIn = () => page.locator(check).count().catch(() => 0).then((n) => n > 0)
+
+const polled = (async () => {
+  const iters = Math.ceil((timeoutSec * 1000) / 3000)
+  for (let i = 0; i < iters; i++) {
+    if (await loggedIn()) return
+    await page.waitForTimeout(3000)
+  }
+})()
+const viaStdin = new Promise((res) => {
   const rl = createInterface({ input: process.stdin })
-  console.error('로그인(2FA) 완료 후 Enter…')
   rl.once('line', () => { rl.close(); res() })
 })
-const ok = await page.locator(check).count() > 0
+
+await Promise.race([polled, viaStdin])
+await page.waitForTimeout(1500)
+const ok = await loggedIn()
 await ctx.close()
 console.log(JSON.stringify({ ok, key }))
