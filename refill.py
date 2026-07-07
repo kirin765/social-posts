@@ -1,4 +1,6 @@
-from datetime import datetime, timedelta
+import os
+import subprocess
+from datetime import datetime, timedelta, timezone
 import store
 from enqueue_gameshorts import enqueue
 
@@ -20,3 +22,15 @@ def refill(conn, queue_dir, *, now_ts, render_fn, threshold=3, account="aigroove
     render_fn()
     ids = enqueue(conn, queue_dir, start_ts=next_start_ts(conn, now_ts), account=account)
     return {"rendered": True, "enqueued": ids}
+
+GAMESHORTS = os.path.expanduser("~/projects/misc/game-shorts")
+
+def _render_remote():
+    subprocess.run(["./render-remote.sh"], cwd=GAMESHORTS, check=False)
+
+if __name__ == "__main__":
+    conn = store.connect()
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    r = refill(conn, os.path.join(GAMESHORTS, "queue"),
+               now_ts=now, render_fn=_render_remote, threshold=3)
+    print(now, r)

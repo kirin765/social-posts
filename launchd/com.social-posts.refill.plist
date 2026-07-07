@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.social-posts.refill</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/kiwankim/projects/misc/social-posts/refill.sh</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/kiwankim/projects/misc/social-posts</string>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>6</integer><key>Minute</key><integer>0</integer></dict>
+  <key>StandardOutPath</key><string>/Users/kiwankim/projects/misc/social-posts/logs/refill.out.log</string>
+  <key>StandardErrorPath</key><string>/Users/kiwankim/projects/misc/social-posts/logs/refill.err.log</string>
+  <key>ProcessType</key><string>Background</string>
+</dict>
+</plist>
