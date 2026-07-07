@@ -33,7 +33,72 @@ def _tiktok_pipeline(row, dry):
         os.unlink(cap.name)
 
 
-PIPELINES = {"tiktok": _tiktok_pipeline}
+def _node_json(script, row, dry):
+    cap = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8")
+    try:
+        cap.write(row["caption"] or "")
+        cap.close()
+        cmd = ["node", script, "--video", row["media_path"], "--caption-file", cap.name]
+        if dry:
+            cmd.append("--dry")
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.stderr:
+            sys.stderr.write(proc.stderr)
+        last = [l for l in proc.stdout.splitlines() if l.strip()]
+        return json.loads(last[-1]) if last else {"ok": False, "error": f"no output (exit {proc.returncode})"}
+    finally:
+        os.unlink(cap.name)
+
+
+_YT = os.path.expanduser("~/.claude/skills/youtube-upload/scripts/yt_upload.py")
+_IG = os.path.expanduser("~/.claude/skills/ig-android/scripts/upload_reel.py")
+
+
+def _youtube_pipeline(row, dry):
+    if dry:
+        return {"ok": True, "dryRun": True}
+    desc = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8")
+    try:
+        desc.write(row["caption"] or "")
+        desc.close()
+        title = (row["caption"] or "post")[:100]
+        proc = subprocess.run(["python", _YT, "--video", row["media_path"],
+                               "--title", title, "--description-file", desc.name],
+                              capture_output=True, text=True)
+        if proc.returncode != 0:
+            return {"ok": False, "error": (proc.stderr or proc.stdout)[-300:]}
+        url = next((l[5:].strip() for l in proc.stdout.splitlines() if l.startswith("URL: ")), "")
+        return {"ok": True, "url": url}
+    finally:
+        os.unlink(desc.name)
+
+
+def _ig_pipeline(row, dry):
+    serial = os.environ.get("IG_ANDROID_SERIAL")
+    if not serial:
+        return {"ok": False, "error": "IG_ANDROID_SERIAL unset (IM-H031 device)"}
+    cap = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8")
+    try:
+        cap.write(row["caption"] or "")
+        cap.close()
+        cmd = ["python", _IG, "--serial", serial, "--account", row["account"],
+               "--video", row["media_path"], "--caption-file", cap.name]
+        if dry:
+            cmd.append("--stop-before-share")
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode == 0 and ("PUBLISHED" in proc.stdout or "Rehearsal" in proc.stdout):
+            return {"ok": True, "url": ""}
+        return {"ok": False, "error": (proc.stderr or proc.stdout)[-300:]}
+    finally:
+        os.unlink(cap.name)
+
+
+def _x_pipeline(row, dry):
+    return _node_json(os.path.join(_HERE, "dispatch_x.mjs"), row, dry)
+
+
+PIPELINES = {"tiktok": _tiktok_pipeline, "youtube": _youtube_pipeline,
+             "ig": _ig_pipeline, "x": _x_pipeline}
 
 
 def dispatch_once(conn, now_ts, pipelines=PIPELINES, dry=False, limit=1, notify=None):

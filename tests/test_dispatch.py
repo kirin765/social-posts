@@ -72,3 +72,37 @@ def test_dispatch_notify_none_default_no_error(tmp_path):
                    scheduled_ts="2026-07-01T00:00:00Z", media_path="/y.mp4")
     dispatch.dispatch_once(conn, "2026-07-02T00:00:00Z",
                            pipelines={"tiktok": lambda row, dry: {"ok": True, "url": "u"}})
+
+
+def test_pipelines_has_all_platforms():
+    import dispatch
+    assert {"tiktok", "youtube", "ig", "x"}.issubset(dispatch.PIPELINES)
+
+
+def test_youtube_dry_no_subprocess(monkeypatch):
+    import dispatch
+    monkeypatch.setattr(dispatch.subprocess, "run",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("subprocess called on dry")))
+    assert dispatch._youtube_pipeline({"media_path": "/v.mp4", "caption": "t"}, True) == {"ok": True, "dryRun": True}
+
+
+def test_youtube_parses_url(monkeypatch):
+    import dispatch
+    class P: returncode = 0; stdout = "OK: video id=abc\nURL: https://youtu.be/abc\n"; stderr = ""
+    monkeypatch.setattr(dispatch.subprocess, "run", lambda *a, **k: P())
+    assert dispatch._youtube_pipeline({"media_path": "/v.mp4", "caption": "t"}, False) == {"ok": True, "url": "https://youtu.be/abc"}
+
+
+def test_ig_missing_serial(monkeypatch):
+    import dispatch
+    monkeypatch.delenv("IG_ANDROID_SERIAL", raising=False)
+    r = dispatch._ig_pipeline({"media_path": "/v.mp4", "account": "asipalseri", "caption": "c"}, False)
+    assert r["ok"] is False and "IG_ANDROID_SERIAL" in r["error"]
+
+
+def test_ig_rehearsal_ok(monkeypatch):
+    import dispatch
+    monkeypatch.setenv("IG_ANDROID_SERIAL", "1.2.3.4:5555")
+    class P: returncode = 0; stdout = "Rehearsal complete — stopped before share."; stderr = ""
+    monkeypatch.setattr(dispatch.subprocess, "run", lambda *a, **k: P())
+    assert dispatch._ig_pipeline({"media_path": "/v.mp4", "account": "asipalseri", "caption": "c"}, True)["ok"] is True
