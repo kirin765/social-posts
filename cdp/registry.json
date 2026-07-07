@@ -5,5 +5,19 @@
     "profileDir": "~/.cdp-profiles/tiktok-aigroove99",
     "purpose": "게임 숏폼 게시 — game-shorts 오토포스터 + tiktok-upload 스킬 공용 canonical",
     "status": "live"
+  },
+  "tiktok-asipalseri": {
+    "platform": "tiktok",
+    "account": "asipalseri",
+    "profileDir": "~/.cdp-profiles/tiktok-asipalseri",
+    "purpose": "고양이 숏폼 게시",
+    "status": "pending"
+  },
+  "x-main": {
+    "platform": "x",
+    "account": "main",
+    "profileDir": "~/.cdp-profiles/x-main",
+    "purpose": "X 본계정 making-in-public·sajangbu; x-cdp-search 공용",
+    "status": "pending"
   }
 }
