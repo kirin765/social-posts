@@ -12,11 +12,14 @@ const ctx = await chromium.launchPersistentContext(profileDirFor('x-main'), { he
 try {
   const page = ctx.pages()[0] || await ctx.newPage()
   await page.goto('https://x.com/compose/post')
-  await page.setInputFiles('input[type=file][accept*=video]', video).catch(() => {})
+  let attachFailed = false
+  await page.setInputFiles('input[type=file][accept*=video]', video).catch(() => { attachFailed = true })
   await page.locator('[data-testid=tweetTextarea_0]').fill(readFileSync(captionFile, 'utf8'))
   if (dry) {
     await page.screenshot({ path: '/tmp/x-dry.png' }).catch(() => {})
     console.log(JSON.stringify({ ok: true, dryRun: true, screenshot: '/tmp/x-dry.png' }))
+  } else if (attachFailed) {
+    console.log(JSON.stringify({ ok: false, error: 'video attach failed' }))
   } else {
     await page.locator('[data-testid=tweetButton]').click()
     await page.waitForTimeout(4000)

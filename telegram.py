@@ -12,11 +12,12 @@ def format_message(row, res):
 
 def _creds(creds_path):
     tok = cid = None
-    for line in open(os.path.expanduser(creds_path), encoding="utf-8"):
-        if line.startswith("TELEGRAM_BOT_TOKEN="):
-            tok = line.split("=", 1)[1].strip().strip('"')
-        elif line.startswith("TELEGRAM_CHAT_ID="):
-            cid = line.split("=", 1)[1].strip().strip('"')
+    with open(os.path.expanduser(creds_path), encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("TELEGRAM_BOT_TOKEN="):
+                tok = line.split("=", 1)[1].strip().strip('"')
+            elif line.startswith("TELEGRAM_CHAT_ID="):
+                cid = line.split("=", 1)[1].strip().strip('"')
     return tok, cid
 
 

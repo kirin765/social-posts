@@ -22,7 +22,7 @@ def _tiktok_pipeline(row, dry):
                "--caption-file", cap.name]
         if dry:
             cmd.append("--dry")
-        proc = subprocess.run(cmd, capture_output=True, text=True)
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
         if proc.stderr:
             sys.stderr.write(proc.stderr)
         last = [l for l in proc.stdout.splitlines() if l.strip()]
@@ -41,7 +41,7 @@ def _node_json(script, row, dry):
         cmd = ["node", script, "--video", row["media_path"], "--caption-file", cap.name]
         if dry:
             cmd.append("--dry")
-        proc = subprocess.run(cmd, capture_output=True, text=True)
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
         if proc.stderr:
             sys.stderr.write(proc.stderr)
         last = [l for l in proc.stdout.splitlines() if l.strip()]
@@ -62,9 +62,9 @@ def _youtube_pipeline(row, dry):
         desc.write(row["caption"] or "")
         desc.close()
         title = (row["caption"] or "post")[:100]
-        proc = subprocess.run(["python", _YT, "--video", row["media_path"],
+        proc = subprocess.run(["python3", _YT, "--video", row["media_path"],
                                "--title", title, "--description-file", desc.name],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, timeout=900)
         if proc.returncode != 0:
             return {"ok": False, "error": (proc.stderr or proc.stdout)[-300:]}
         url = next((l[5:].strip() for l in proc.stdout.splitlines() if l.startswith("URL: ")), "")
@@ -81,11 +81,11 @@ def _ig_pipeline(row, dry):
     try:
         cap.write(row["caption"] or "")
         cap.close()
-        cmd = ["python", _IG, "--serial", serial, "--account", row["account"],
+        cmd = ["python3", _IG, "--serial", serial, "--account", row["account"],
                "--video", row["media_path"], "--caption-file", cap.name]
         if dry:
             cmd.append("--stop-before-share")
-        proc = subprocess.run(cmd, capture_output=True, text=True)
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
         if proc.returncode == 0 and ("PUBLISHED" in proc.stdout or "Rehearsal" in proc.stdout):
             return {"ok": True, "url": ""}
         return {"ok": False, "error": (proc.stderr or proc.stdout)[-300:]}
@@ -108,7 +108,10 @@ def dispatch_once(conn, now_ts, pipelines=PIPELINES, dry=False, limit=1, notify=
         if fn is None:
             sys.stderr.write(f"skip id={row['id']}: no pipeline for {row['platform']}\n")
             continue
-        res = fn(row, dry)
+        try:
+            res = fn(row, dry)
+        except Exception as e:
+            res = {"ok": False, "error": f"{type(e).__name__}: {e}"[:300]}
         if not dry:
             if res.get("ok"):
                 store.mark_posted(conn, row["id"], url=res.get("url", ""), posted_ts=now_ts)

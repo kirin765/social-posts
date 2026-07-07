@@ -1,3 +1,5 @@
+import subprocess
+
 import store
 import dispatch
 
@@ -106,3 +108,29 @@ def test_ig_rehearsal_ok(monkeypatch):
     class P: returncode = 0; stdout = "Rehearsal complete — stopped before share."; stderr = ""
     monkeypatch.setattr(dispatch.subprocess, "run", lambda *a, **k: P())
     assert dispatch._ig_pipeline({"media_path": "/v.mp4", "account": "asipalseri", "caption": "c"}, True)["ok"] is True
+
+
+def test_dispatch_marks_failed_when_pipeline_raises(tmp_path):
+    conn = store.connect(str(tmp_path / "t.db"))
+    pid = _row(conn)
+    def raising(row, dry):
+        raise RuntimeError("boom")
+    seen = []
+    dispatch.dispatch_once(conn, "2026-07-08T19:00:00Z", pipelines={"tiktok": raising},
+                           notify=lambda row, res: seen.append(res))
+    r = _status(conn, pid)
+    assert r["status"] == "failed"
+    assert seen and seen[0]["ok"] is False and "boom" in seen[0]["error"]
+
+
+def test_dispatch_marks_failed_on_timeout(tmp_path):
+    conn = store.connect(str(tmp_path / "t.db"))
+    pid = _row(conn)
+    def timing_out(row, dry):
+        raise subprocess.TimeoutExpired(cmd="x", timeout=1)
+    seen = []
+    dispatch.dispatch_once(conn, "2026-07-08T19:00:00Z", pipelines={"tiktok": timing_out},
+                           notify=lambda row, res: seen.append(res))
+    r = _status(conn, pid)
+    assert r["status"] == "failed"
+    assert seen and seen[0]["ok"] is False
