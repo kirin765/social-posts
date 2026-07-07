@@ -19,6 +19,15 @@ def test_build_zero_counts(tmp_path):
     assert "게시 0건" in txt and "예정 0건" in txt
 
 
+def test_build_counts_posted_after_scheduled_before_yesterday(tmp_path):
+    conn = store.connect(str(tmp_path / "s4.db"))
+    post_id = store.schedule(conn, app="game-shorts", platform="tiktok", account="aigroove99",
+                              scheduled_ts="2026-07-01T10:00:00Z", media_path="/a.mp4")
+    store.mark_posted(conn, post_id, url="u", posted_ts="2026-07-06T10:00:00Z")
+    txt = summary.build(conn, "2026-07-07T09:00:00Z")
+    assert "게시 1건" in txt
+
+
 def test_send_calls_send_text_with_build_output(tmp_path, monkeypatch):
     conn = store.connect(str(tmp_path / "s3.db"))
     seen = {}

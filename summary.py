@@ -9,10 +9,6 @@ def _parse(ts):
     return datetime.fromisoformat(ts.replace("Z", "+00:00"))
 
 
-def _iso(dt):
-    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
 def _group(rows):
     counts = {}
     for r in rows:
@@ -33,8 +29,8 @@ def build(conn, now_ts):
     tomorrow_end = today_start + timedelta(days=2)
 
     posted_rows = [
-        r for r in store.query(conn, status="posted", since_ts=_iso(yesterday_start))
-        if r["posted_ts"] and _parse(r["posted_ts"]) < today_start
+        r for r in store.query(conn, status="posted")
+        if r["posted_ts"] and yesterday_start <= _parse(r["posted_ts"]) < today_start
     ]
     upcoming_rows = [
         r for r in store.query(conn, status="pending")

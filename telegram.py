@@ -34,4 +34,7 @@ def send_text(text, *, creds_path="~/niche-finder/.env"):
 
 
 def notify(row, res, *, creds_path="~/niche-finder/.env"):
-    return send_text(format_message(row, res), creds_path=creds_path)
+    try:
+        return send_text(format_message(row, res), creds_path=creds_path)
+    except Exception:
+        return False
